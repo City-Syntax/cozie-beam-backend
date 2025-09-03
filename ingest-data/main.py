@@ -2,7 +2,7 @@ import os
 import json
 from typing import List, Union
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from google.cloud import pubsub_v1
 
 
