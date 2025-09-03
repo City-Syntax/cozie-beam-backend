@@ -23,4 +23,11 @@ First, clone the repository containing the Ingest Data Service code to your loca
    gcloud config set project cozie-471007
    ```
 4. Enable the following APIs for your project: `gcloud services enable run.googleapis.com pubsub.googleapis.com`
-5. 
+5. Build the Docker image for the Ingest Data Service:
+   ```bash
+   gcloud builds submit --tag gcr.io/cozie-471007/ingest-service
+   ```
+6. Deploy the service to Cloud Run:
+   ```bash
+    gcloud run deploy ingest-service --image gcr.io/cozie-471007/ingest-service --platform managed --region us-central1 --allow-unauthenticated
+    ```
