@@ -5,11 +5,13 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from google.cloud import pubsub_v1
 
+
 # --------- Pydantic models for validation ---------
 class Tags(BaseModel):
     id_onesignal: str
     id_participant: str
     id_password: str
+
 
 class Fields(BaseModel):
     ws_survey_count: int
@@ -30,11 +32,13 @@ class Fields(BaseModel):
     q_preference: str
     transmit_trigger: str
 
+
 class Payload(BaseModel):
     time: str
     measurement: str
     tags: Tags
     fields: Fields
+
 
 # --------- FastAPI setup ---------
 app = FastAPI()
@@ -44,6 +48,7 @@ project_id = os.environ.get("GCP_PROJECT")
 topic_id = os.environ.get("PUBSUB_TOPIC", "survey-ingest")
 publisher = pubsub_v1.PublisherClient()
 topic_path = publisher.topic_path(project_id, topic_id)
+
 
 # --------- Routes ---------
 @app.post("/ingest")
