@@ -44,7 +44,7 @@ class Payload(BaseModel):
 app = FastAPI()
 
 # Pub/Sub client
-project_id = os.environ.get("GCP_PROJECT")
+project_id = os.environ.get("GCP_PROJECT", "cozie-471007")
 topic_id = os.environ.get("PUBSUB_TOPIC", "survey-ingest")
 publisher = pubsub_v1.PublisherClient()
 topic_path = publisher.topic_path(project_id, topic_id)
