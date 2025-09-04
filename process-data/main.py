@@ -88,3 +88,21 @@ async def pubsub_push(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"BigQuery errors: {errors}")
 
     return {"status": "ok"}
+
+
+@app.get("/health", status_code=200)
+def health() -> dict:
+    """
+    Health check endpoint.
+
+    Returns
+    -------
+    dict
+        Status of the service.
+
+    Example
+    -------
+    >>> # GET /health
+    >>> {"status": "healthy"}
+    """
+    return {"status": "healthy"}

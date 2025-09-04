@@ -52,6 +52,19 @@ async def ingest(data: Union[Payload, List[Payload]]):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/health")
+@app.get("/health", status_code=200)
 def health():
+    """
+    Health check endpoint.
+
+    Returns
+    -------
+    dict
+        Status of the service.
+
+    Example
+    -------
+    >>> # GET /health
+    >>> {"status": "healthy"}
+    """
     return {"status": "healthy"}
