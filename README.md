@@ -1,15 +1,16 @@
 # Cozie Backend for Apple and Google Integration
 
-This repository contains backend services for the Cozie application, focused on data ingestion, processing, and storage for Cozie Apple and Google integrations.
+This repository contains backend services for the Cozie Apple application, focused on data ingestion, processing, and storage.
 
 ## Architecture Overview
+
 The backend uses Google Cloud Platform services:
 - **Cloud Run**: Hosts stateless microservices.
 - **Pub/Sub**: Handles asynchronous messaging between services.
 - **BigQuery**: Stores processed survey data.
 
 A high-level flow:
-1. Data is sent from Cozie Apple/Google devices.
+1. Data is sent from Cozie Apple (both watch and iPhone).
 2. Data is processed by backend services.
 3. Processed data is stored in BigQuery for analysis.
 
@@ -22,7 +23,9 @@ Pros:
 - Custom regions for data residency compliance.
 
 ## Data Schema Assumption
+
 We assume the schema for Cozie Apple data is as follows:
+
 ```python
 {
     "time":"2022-09-01T07:02:51.578+0800",  # this is a required field
@@ -34,8 +37,6 @@ We assume the schema for Cozie Apple data is as follows:
     },
     "fields":{
         "ws_survey_count":3,
-        "ws_timestamp_start":"2022-09-02T05:03:21.066+0800",
-        "ws_timestamp_location":"2022-09-02T05:01:22.645+0800",
         "ws_longitude":103.77041753262827,
         # ... additional fields ...
     }
@@ -83,7 +84,11 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
 
 1. In the Cozie iPhone app, configure the backend URL to point to your deployed Ingest Data Service.
 2. Data will be sent from the app to the Ingest Data Service, processed, and stored in BigQuery.
-3. You can query the data in BigQuery using the `query_data.py` script or directly via the BigQuery console.
+3. You can query the data in BigQuery using the `query_data.py` script or directly via the BigQuery console. To query the data you will need to install the dependencies, we are using `uv` to manage the dependencies.
+   ```bash
+   pip install uv
+   uv sync
+   ```
 
 ## Contribution & Support
 
