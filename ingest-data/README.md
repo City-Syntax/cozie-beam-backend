@@ -10,7 +10,11 @@ Before starting the deployment, ensure you have the following prerequisites in p
 - Billing enabled for your GCP project.
 
 ## Step 1: Clone the Repository
-First, clone the repository containing the Ingest Data Service code to your local machine.
+1. First, clone the repository containing the Ingest Data Service code to your local machine.
+2. Navigate to the `ingest-data` directory:
+   ```bash
+   cd ingest-data
+   ```
 
 ## Step 2: Set Up Google Cloud Project
 1. Create a new project in the Google Cloud Console or select an existing one.
@@ -23,13 +27,10 @@ First, clone the repository containing the Ingest Data Service code to your loca
    gcloud config set project cozie-471007
    ```
 4. Enable the following APIs for your project: `gcloud services enable run.googleapis.com pubsub.googleapis.com`
-5. Build the Docker image for the Ingest Data Service:
+5. Build and Deploy the Docker image for the Ingest Data Service:
    ```bash
    gcloud builds submit --tag gcr.io/cozie-471007/ingest-service
-   ```
-6. Deploy the service to Cloud Run:
-   ```bash
-    gcloud run deploy ingest-service --image gcr.io/cozie-471007/ingest-service --platform managed --region us-central1 --allow-unauthenticated --set-env-vars GCP_PROJECT=cozie-471007,PUBSUB_TOPIC=survey-ingest
+   gcloud run deploy ingest-service --image gcr.io/cozie-471007/ingest-service --platform managed --region us-central1 --allow-unauthenticated --set-env-vars GCP_PROJECT=cozie-471007,PUBSUB_TOPIC=survey-ingest
     ```
 7. Note the URL of the deployed service for future reference.
 8. Create a Pub/Sub topic named `survey-ingest`:
@@ -74,22 +75,7 @@ curl -X POST https://ingest-service-375872472375.us-central1.run.app/ingest \
       },
       "fields":{
          "ws_survey_count":3,
-         "ws_timestamp_start":"2022-09-02T05:03:21.066+0800",
-         "ws_timestamp_location":"2022-09-02T05:01:22.645+0800",
-         "ws_longitude":103.77041753262827,
-         "ws_latitude":1.2965471870539595,
-         "ws_altitude":73.4,
-         "ws_location_floor":3,
-         "ws_location_accuracy_horizontal":5.4,
-         "ws_location_accuracy_vertical":2.8,
-         "ws_location_acquisition_method":"GPS",
-         "ws_location_source_device":"Apple Watch",
-         "q_preference_thermal":"No Change",
-         "q_preference_noise":"Quieter",
-         "q_noise_source":"Appliances",
-         "q_headphones":"No",
-         "q_preference":"Cooler",
-         "transmit_trigger":"watch_survey"
+         "ws_timestamp_start":"2022-09-02T05:03:21.066+0800"
       }
     }
   ]'
