@@ -1,68 +1,75 @@
-# Deployment Instructions for Ingest Data Service
+# Ingest Data Service Deployment Guide
 
-This document provides step-by-step instructions to deploy the Ingest Data Service for the Cozie Apple Google Backend project. 
-The service is responsible for ingesting data from various sources and processing it for further use.
+This guide walks you through deploying the Ingest Data Service for the Cozie Apple Google Backend. 
+The service ingests and processes data from the Cozie Apple applications and publishes it to a Pub/Sub topic.
+The Pub/Sub topic is needed to que and consume the data while not blocking the ingestion process.
 
 ## Prerequisites
-Before starting the deployment, ensure you have the following prerequisites in place:
-- A Google Cloud Platform (GCP) account with necessary permissions.
-- Google Cloud SDK installed and configured on your local machine.
-- Billing enabled for your GCP project.
 
-## Step 1: Clone the Repository
-1. First, clone the repository containing the Ingest Data Service code to your local machine.
-2. Navigate to the `ingest-data` directory:
-   ```bash
-   cd ingest-data
-   ```
+- Google Cloud Platform (GCP) account with billing enabled
+- `gcloud` CLI installed and authenticated
+- Project ID
+- Required APIs enabled: Cloud Run, Pub/Sub
 
-## Step 2: Set Up Google Cloud Project
-1. Create a new project in the Google Cloud Console or select an existing one.
-2. Authenticate your gcloud CLI with your Google account:
-   ```bash
-   gcloud auth login
-   ```
-3. Set the project in your terminal:
-   ```bash
-   gcloud config set project cozie-471007
-   ```
-4. Enable the following APIs for your project: `gcloud services enable run.googleapis.com pubsub.googleapis.com`
-5. Build and Deploy the Docker image for the Ingest Data Service:
-   ```bash
-   gcloud builds submit --tag gcr.io/cozie-471007/ingest-service
-   gcloud run deploy ingest-service --image gcr.io/cozie-471007/ingest-service --platform managed --region us-central1 --allow-unauthenticated --set-env-vars GCP_PROJECT=cozie-471007,PUBSUB_TOPIC=survey-ingest
-    ```
-7. Note the URL of the deployed service for future reference.
-8. Create a Pub/Sub topic named `survey-ingest`:
-   ```bash
-   gcloud pubsub topics create survey-ingest
-   ```
-9. Create a Pub/Sub subscription to the topic:
-   ```bash
-   gcloud pubsub subscriptions create survey-ingest-sub --topic=survey-ingest
-   ```
+## Step 1: Navigate to the Ingest Data Directory
 
-## Test the Deployment
-
-### Test the Pub/Sub Topic
-You can test the Pub/Sub topic by publishing a message to it.
-Use the following command to publish a test message:
 ```bash
-gcloud pubsub topics publish survey-ingest --message '{"test": "message"}'
+cd cozie-apple-google-backend/ingest-data
 ```
 
-Then, you can pull the message from the subscription to verify it was received:
+## Step 2: Set Your Google Cloud Project - If Not Already Set
+
 ```bash
-gcloud pubsub subscriptions pull survey-ingest-sub --auto-ack --limit=1
+gcloud config set project PROJECT_ID
 ```
+
+## Step 3: Enable Required APIs
+
+```bash
+gcloud services enable run.googleapis.com pubsub.googleapis.com
+```
+
+## Step 4: Build and Deploy the Service
+
+Build and deploy the Docker image to Cloud Run:
+
+```bash
+gcloud builds submit --tag gcr.io/PROJECT_ID/ingest-service
+gcloud run deploy ingest-service \
+  --image gcr.io/PROJECT_ID/ingest-service \
+  --platform managed \
+  --region australia-southeast1 \
+  --allow-unauthenticated \
+  --set-env-vars GCP_PROJECT=PROJECT_ID,PUBSUB_TOPIC=survey-ingest
+```
+
+> [!NOTE]  
+> Adjust the PROJECT_ID, service name = ingest-service, region, and environment variables as needed.
+
+## Step 5: Create Pub/Sub Topic and Subscription
+
+Create a topic and subscription for ingest events:
+
+```bash
+gcloud pubsub topics create survey-ingest
+gcloud pubsub subscriptions create survey-ingest-sub --topic=survey-ingest
+```
+
+## Step 6: Verify the Setup
+
+Check the Cloud Run dashboard for your service URL and status.  
+Verify the Pub/Sub topic and subscription in the [Google Cloud Console](https://console.cloud.google.com/cloudpubsub).
+
+## Step 7: Test the Deployment
 
 ### Test the Ingest Service
-After deployment, you can test the service by sending a request to the service URL obtained in the previous step.
-You can use `curl` or any HTTP client to send a test request.
-Remember to replace `INGEST_URL` with the actual URL of your deployed service.
+
+Send a test request to the deployed service (replace `INGEST_URL` with your actual service URL).
+Alternatively, you can simply complete a Cozie survey using your Apple Watch. 
+Make sure the `API Write URL` in the Cozie iPhone app is set to your deployed Ingest Data Service URL.
 
 ```bash
-curl -X POST https://ingest-service-375872472375.us-central1.run.app/ingest \
+curl -X POST https://INGEST_URL/ingest \
   -H "Content-Type: application/json" \
   -d '[
     {
@@ -79,5 +86,11 @@ curl -X POST https://ingest-service-375872472375.us-central1.run.app/ingest \
       }
     }
   ]'
-
 ```
+
+## Troubleshooting
+
+- Permission errors: Ensure your account has Cloud Run and Pub/Sub admin rights.
+- Deployment errors: Check Docker build logs and Cloud Run error messages.
+- Pub/Sub issues: Validate topic and subscription names, and check IAM permissions.
+- For further help, refer to the [Cloud Run documentation](https://cloud.google.com/run/docs) and [Pub/Sub documentation](https://cloud.google.com/pubsub/docs).
