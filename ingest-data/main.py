@@ -13,31 +13,11 @@ class Tags(BaseModel):
     id_password: str
 
 
-class Fields(BaseModel):
-    ws_survey_count: int
-    ws_timestamp_start: str
-    ws_timestamp_location: str
-    ws_longitude: float
-    ws_latitude: float
-    ws_altitude: float
-    ws_location_floor: int
-    ws_location_accuracy_horizontal: float
-    ws_location_accuracy_vertical: float
-    ws_location_acquisition_method: str
-    ws_location_source_device: str
-    q_preference_thermal: str
-    q_preference_noise: str
-    q_noise_source: str
-    q_headphones: str
-    q_preference: str
-    transmit_trigger: str
-
-
 class Payload(BaseModel):
     time: str
     measurement: str
     tags: Tags
-    fields: Fields
+    fields: dict
 
 
 # --------- FastAPI setup ---------
