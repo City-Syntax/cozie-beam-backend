@@ -74,17 +74,16 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
    ```
 
 3. **Build and deploy Cloud Run services**
-   - Navigate to the README.md files in each service directory (`ingest-data`, `process-data`, `storage`) and follow the build and deploy instructions provided there.
    - We recommend deploying the services in the following order:
-     1. Storage Service (to create BigQuery dataset and table)
-     2. Ingest Data Service
-     3. Process Data Service
+     1. Storage Service (to create BigQuery dataset and table) - [Storage Service Documentation](storage/README.md)
+     2. Ingest Data Service - [Ingest Data Service Documentation](ingest-data/README.md)
+     3. Process Data Service - [Process Data Service Documentation](process-data/README.md)
 
 ## Usage Examples
 
 1. In the Cozie iPhone app, configure the backend URL to point to your deployed Ingest Data Service.
 2. Data will be sent from the app to the Ingest Data Service, processed, and stored in BigQuery.
-3. You can query the data in BigQuery using the `query.py` script in the `storage` directory or directly via the BigQuery console.
+3. You can query the data in BigQuery using the `query_data.py` script or directly via the BigQuery console.
 
 ## Contribution & Support
 

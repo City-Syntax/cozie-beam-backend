@@ -26,12 +26,12 @@ Before starting the deployment, ensure you have the following prerequisites in p
    ```
 3. Set the project in your terminal:
    ```bash
-   gcloud config set project cozie-471007
+   gcloud config set project PROJECT_ID
    ```
 4. Build and deploy the Docker image for the Process Data Service:
    ```bash
-   gcloud builds submit --tag gcr.io/cozie-471007/processor-service
-    gcloud run deploy processor-service --image gcr.io/cozie-471007/processor-service --platform managed --region australia-southeast1 --no-allow-unauthenticated --set-env-vars BQ_DATASET=survey_data,BQ_TABLE=surveys
+   gcloud builds submit --tag gcr.io/PROJECT_ID/processor-service
+    gcloud run deploy processor-service --image gcr.io/PROJECT_ID/processor-service --platform managed --region australia-southeast1 --no-allow-unauthenticated --set-env-vars BQ_DATASET=survey_data,BQ_TABLE=surveys
     ```
 6. Note the URL of the deployed service for future reference.
 7. Set up a Pub/Sub subscription to trigger the Cloud Run service:

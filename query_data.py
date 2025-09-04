@@ -69,21 +69,21 @@ def run_query(query: str, project: Optional[str] = None) -> List[Dict[str, Any]]
 # Usage example
 if __name__ == "__main__":
     # Option 1: set environment variable on macOS terminal
-    # export GOOGLE_CLOUD_PROJECT=cozie-471007
+    # export GOOGLE_CLOUD_PROJECT=PROJECT_ID
 
     # Option 2: run gcloud config set project
-    # gcloud config set project cozie-471007
+    # gcloud config set project PROJECT_ID
     #
     # Option 2: pass project explicitly to run_query(...)
     sample_query = """
         SELECT time, experiment_id, participant_id, fields
-        FROM `cozie-471007.survey_data.surveys`
+        FROM `PROJECT_ID.survey_data.surveys`
         WHERE participant_id = 'Participant_F1'
         ORDER BY time DESC
         LIMIT 10
     """
     try:
-        results = run_query(sample_query, project="cozie-471007")
+        results = run_query(sample_query, project="PROJECT_ID")
         for r in results:
             print(r)
     except RuntimeError as e:

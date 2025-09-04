@@ -6,7 +6,7 @@ This guide walks you through creating a BigQuery dataset and a partitioned table
 
 - Google Cloud account with billing enabled
 - `gcloud` and `bq` CLI tools installed and authenticated
-- Project ID (default: `cozie-471007`)
+- Project ID
 - BigQuery API enabled in your project
 
 ## Step 1: Navigate to the Storage Directory
@@ -22,7 +22,7 @@ cd cozie-apple-google-backend/storage
 Configure your CLI to use the correct project:
 
 ```bash
-gcloud config set project cozie-471007
+gcloud config set project PROJECT_ID
 ```
 
 ## Step 3: Create the BigQuery Dataset
@@ -31,11 +31,11 @@ Create a dataset named `survey_data` in the `australia-southeast1` region:
 
 > [!NOTE]  
 > You can change the region if needed, by changing the `--location` parameter.
-> Change the project ID since `cozie-471007` is just an example.
+> Change the project ID.
 > You can also change the dataset name from `survey_data` to your preferred name.
 
 ```bash
-bq --location=australia-southeast1 mk -d --description "Survey data dataset" cozie-471007:survey_data
+bq --location=australia-southeast1 mk -d --description "Survey data dataset" PROJECT_ID:survey_data
 ```
 
 ## Step 4: Create the Partitioned Table
