@@ -5,10 +5,15 @@
     "mode": "REQUIRED"
   },
   {
-    "name": "measurement",
+    "name": "experiment_id",
     "type": "STRING",
     "mode": "REQUIRED"
   },
+    {
+        "name": "participant_id",
+        "type": "STRING",
+        "mode": "REQUIRED"
+    },
   {
     "name": "tags",
     "type": "STRING",

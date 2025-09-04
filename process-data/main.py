@@ -71,7 +71,8 @@ async def pubsub_push(request: Request) -> Dict[str, Any]:
         try:
             row = {
                 "time": normalise_time(r["time"]),
-                "measurement": r["measurement"],
+                "experiment_id": r["measurement"],
+                "participant_id": r["tags"]["id_participant"],
                 "tags": json.dumps(r["tags"]),
                 "fields": json.dumps(r["fields"]),
             }
