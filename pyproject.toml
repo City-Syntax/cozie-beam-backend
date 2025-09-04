@@ -1,0 +1,17 @@
+[project]
+name = "cozie-apple-google-backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.116.1",
+    "google-cloud-bigquery>=3.36.0",
+    "google-cloud-pubsub>=2.31.1",
+    "uvicorn[standard]>=0.35.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.12.11",
+]
