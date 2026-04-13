@@ -68,7 +68,7 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
 
 2. **Set your Google Cloud project**
    ```bash
-   gloud auth login  # Authenticate with your Google account
+   gcloud auth login  # Authenticate with your Google account
    gcloud components update --quiet  # Ensure gcloud is up to date
    gcloud config set project YOUR_PROJECT_ID  # Replace with your project ID
    gcloud services enable run.googleapis.com pubsub.googleapis.com bigquery.googleapis.com
