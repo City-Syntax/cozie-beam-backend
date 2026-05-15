@@ -22,15 +22,64 @@ cd cozie-apple-google-backend/download-data
 
 ```bash
 gcloud config set project PROJECT_ID
+export GCP_PROJECT=PROJECT_ID
+```
+
+For local development, configure Application Default Credentials:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project PROJECT_ID
 ```
 
 ## Step 3: Enable Required APIs
 
 ```bash
-gcloud services enable run.googleapis.com bigquery.googleapis.com
+gcloud services enable run.googleapis.com bigquery.googleapis.com secretmanager.googleapis.com
 ```
 
-## Step 4: Build and Deploy the Service
+## Step 4: Configure API Keys
+
+Create long random API keys and map each key to the experiment IDs it may query.
+
+```bash
+openssl rand -base64 32
+```
+
+Create a local JSON file for the allowlist:
+
+```bash
+cat > /tmp/download_api_keys.json <<'EOF'
+{
+  "keys": [
+    {
+      "name": "researcher-a",
+      "key": "REPLACE_WITH_LONG_RANDOM_SECRET",
+      "experiment_ids": ["dev"]
+    }
+  ]
+}
+EOF
+```
+
+Store the allowlist in Secret Manager:
+
+```bash
+gcloud secrets create download-api-keys \
+  --replication-policy=automatic \
+  --data-file=/tmp/download_api_keys.json
+```
+
+Grant the Cloud Run service account access to the secret. Replace
+`SERVICE_ACCOUNT_EMAIL` with the service account used by the download service.
+
+```bash
+gcloud secrets add-iam-policy-binding download-api-keys \
+  --member="serviceAccount:SERVICE_ACCOUNT_EMAIL" \
+  --role="roles/secretmanager.secretAccessor"
+```
+
+## Step 5: Build and Deploy the Service
 
 Build and deploy the Docker image to Cloud Run:
 
@@ -41,21 +90,24 @@ gcloud run deploy download-data-service \
   --platform managed \
   --region australia-southeast1 \
   --allow-unauthenticated \
-  --set-env-vars BQ_DATASET=survey_data,BQ_TABLE=surveys,DOWNLOAD_API_KEY=YOUR_API_KEY
+  --set-env-vars BQ_DATASET=survey_data,BQ_TABLE=surveys \
+  --set-secrets DOWNLOAD_API_KEYS_JSON=download-api-keys:latest
 ```
 
 > [!NOTE]
 > Adjust the PROJECT_ID, service name, region, and environment variables as needed.
-> The service validates `X-API-Key` internally. Store `DOWNLOAD_API_KEY` securely and rotate it when needed.
+> The service validates `X-API-Key` internally against `DOWNLOAD_API_KEYS_JSON`.
+> The old singular `DOWNLOAD_API_KEY` setting is no longer used.
 
-## Step 5: Query Data
+## Step 6: Query Data
 
-The `/download` endpoint requires `start_time`, `end_time`, and the `X-API-Key` request header.
+The `/download` endpoint requires `start_time`, `end_time`, `experiment_id`, and
+the `X-API-Key` request header.
 The time range is inclusive and must include timezone offsets.
 
 ```bash
 curl -H "X-API-Key: YOUR_API_KEY" \
-  "https://DOWNLOAD_SERVICE_URL/download?start_time=2026-05-01T00:00:00Z&end_time=2026-05-07T23:59:59Z"
+  "https://DOWNLOAD_SERVICE_URL/download?start_time=2026-05-01T00:00:00Z&end_time=2026-05-07T23:59:59Z&experiment_id=dev"
 ```
 
 Optional filters:
@@ -88,10 +140,24 @@ Example response:
 - Large downloads can hit Cloud Run timeout or response-size limits.
 - Broad time ranges can increase BigQuery scan cost, even with the partitioned `time` field.
 - Use the narrowest practical `start_time` and `end_time` range.
+- Each API key can query only the `experiment_id` values listed for that key.
+- To rotate or update keys, edit the JSON allowlist, add a new Secret Manager
+  version, and update or redeploy the Cloud Run service:
+  ```bash
+  gcloud secrets versions add download-api-keys \
+    --data-file=/tmp/download_api_keys.json
+
+  gcloud run services update download-data-service \
+    --region australia-southeast1 \
+    --set-secrets DOWNLOAD_API_KEYS_JSON=download-api-keys:latest
+  ```
 
 ## Troubleshooting
 
-- Authentication errors: Confirm the request includes the correct `X-API-Key` header and `DOWNLOAD_API_KEY` is configured.
+- Authentication errors: Confirm the request includes the correct `X-API-Key`
+  header and `DOWNLOAD_API_KEYS_JSON` is configured.
+- Authorization errors: Confirm the API key's `experiment_ids` list includes
+  the requested `experiment_id`.
 - Permission errors: Ensure the Cloud Run service account has BigQuery query permissions.
 - BigQuery issues: Confirm dataset/table names and schema match the storage setup.
 - Timeout or response errors: Reduce the time range or add `experiment_id` and `participant_id` filters.

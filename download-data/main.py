@@ -4,9 +4,10 @@ import logging
 import os
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from fastapi import FastAPI, Header, HTTPException, Query
+from google.auth.exceptions import GoogleAuthError
 from google.api_core.exceptions import GoogleAPIError
 from google.cloud import bigquery
 
@@ -20,7 +21,10 @@ def get_bq_client() -> bigquery.Client:
     """Return a lazily-created BigQuery client."""
     global _bq_client
     if _bq_client is None:
-        _bq_client = bigquery.Client()
+        project_id = os.environ.get("GCP_PROJECT") or os.environ.get(
+            "GOOGLE_CLOUD_PROJECT"
+        )
+        _bq_client = bigquery.Client(project=project_id)
     return _bq_client
 
 
@@ -82,23 +86,84 @@ def get_table_ref(client: bigquery.Client) -> str:
     return f"`{client.project}.{dataset_id}.{table_id}`"
 
 
-def verify_api_key(x_api_key: Optional[str]) -> None:
-    expected_api_key = os.environ.get("DOWNLOAD_API_KEY")
-    if not expected_api_key:
-        raise HTTPException(status_code=500, detail="DOWNLOAD_API_KEY is not configured.")
+def load_api_key_allowlist() -> List[Dict[str, Any]]:
+    """Load API keys and their allowed experiment IDs from service config."""
+    raw_config = os.environ.get("DOWNLOAD_API_KEYS_JSON")
+    if not raw_config:
+        raise RuntimeError("DOWNLOAD_API_KEYS_JSON is not configured.")
 
-    if not x_api_key or not hmac.compare_digest(x_api_key, expected_api_key):
+    try:
+        config = json.loads(raw_config)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("DOWNLOAD_API_KEYS_JSON must be valid JSON.") from exc
+
+    keys = config.get("keys") if isinstance(config, dict) else None
+    if not isinstance(keys, list):
+        raise RuntimeError("DOWNLOAD_API_KEYS_JSON must contain a keys list.")
+
+    seen_keys: Set[str] = set()
+    normalized_keys: List[Dict[str, Any]] = []
+    for index, entry in enumerate(keys):
+        if not isinstance(entry, dict):
+            raise RuntimeError(f"API key entry {index} must be an object.")
+
+        api_key = entry.get("key")
+        experiment_ids = entry.get("experiment_ids")
+        if not isinstance(api_key, str) or not api_key:
+            raise RuntimeError(f"API key entry {index} must include a non-empty key.")
+        if api_key in seen_keys:
+            raise RuntimeError("DOWNLOAD_API_KEYS_JSON contains duplicate keys.")
+        if (
+            not isinstance(experiment_ids, list)
+            or not experiment_ids
+            or not all(
+                isinstance(experiment_id, str) and experiment_id
+                for experiment_id in experiment_ids
+            )
+        ):
+            raise RuntimeError(
+                f"API key entry {index} must include non-empty experiment_ids."
+            )
+
+        seen_keys.add(api_key)
+        normalized_keys.append(
+            {
+                "key": api_key,
+                "experiment_ids": set(experiment_ids),
+            }
+        )
+
+    return normalized_keys
+
+
+def verify_api_key(x_api_key: Optional[str], experiment_id: str) -> None:
+    if not x_api_key:
         raise HTTPException(status_code=401, detail="Invalid API key.")
+
+    allowed_experiment_ids: Optional[Set[str]] = None
+    for entry in load_api_key_allowlist():
+        if hmac.compare_digest(x_api_key, entry["key"]):
+            allowed_experiment_ids = entry["experiment_ids"]
+
+    if allowed_experiment_ids is None:
+        raise HTTPException(status_code=401, detail="Invalid API key.")
+    if experiment_id not in allowed_experiment_ids:
+        raise HTTPException(
+            status_code=403,
+            detail="API key is not authorized for this experiment_id.",
+        )
 
 
 def build_query(
     table_ref: str,
-    experiment_id: Optional[str],
+    experiment_id: str,
     participant_id: Optional[str],
 ) -> str:
-    filters = ["time >= @start_time", "time <= @end_time"]
-    if experiment_id:
-        filters.append("experiment_id = @experiment_id")
+    filters = [
+        "time >= @start_time",
+        "time <= @end_time",
+        "experiment_id = @experiment_id",
+    ]
     if participant_id:
         filters.append("participant_id = @participant_id")
 
@@ -114,17 +179,14 @@ def build_query(
 def build_query_config(
     start_time: datetime,
     end_time: datetime,
-    experiment_id: Optional[str],
+    experiment_id: str,
     participant_id: Optional[str],
 ) -> bigquery.QueryJobConfig:
     query_params: List[bigquery.ScalarQueryParameter] = [
         bigquery.ScalarQueryParameter("start_time", "TIMESTAMP", start_time),
         bigquery.ScalarQueryParameter("end_time", "TIMESTAMP", end_time),
+        bigquery.ScalarQueryParameter("experiment_id", "STRING", experiment_id),
     ]
-    if experiment_id:
-        query_params.append(
-            bigquery.ScalarQueryParameter("experiment_id", "STRING", experiment_id)
-        )
     if participant_id:
         query_params.append(
             bigquery.ScalarQueryParameter("participant_id", "STRING", participant_id)
@@ -152,10 +214,17 @@ def download_data(
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
 ) -> Dict[str, Any]:
     """Download survey data from BigQuery for an inclusive time range."""
-    verify_api_key(x_api_key)
-
-    if not start_time or not end_time:
-        raise HTTPException(status_code=400, detail="start_time and end_time are required.")
+    if (
+        not start_time
+        or not end_time
+        or not experiment_id
+        or not experiment_id.strip()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="start_time, end_time, and experiment_id are required.",
+        )
+    experiment_id = experiment_id.strip()
 
     parsed_start_time = parse_rfc3339_datetime(start_time, "start_time")
     parsed_end_time = parse_rfc3339_datetime(end_time, "end_time")
@@ -166,6 +235,7 @@ def download_data(
         )
 
     try:
+        verify_api_key(x_api_key, experiment_id)
         client = get_bq_client()
         query = build_query(get_table_ref(client), experiment_id, participant_id)
         job_config = build_query_config(
@@ -181,6 +251,16 @@ def download_data(
     except GoogleAPIError as exc:
         logging.exception("BigQuery query failed")
         raise HTTPException(status_code=500, detail=f"BigQuery error: {exc}") from exc
+    except GoogleAuthError as exc:
+        logging.exception("Google authentication failed")
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Google authentication is not configured. "
+                "Set up Application Default Credentials locally or use a "
+                "Cloud Run service account in deployment."
+            ),
+        ) from exc
     except RuntimeError as exc:
         logging.exception("Download service configuration error")
         raise HTTPException(status_code=500, detail=str(exc)) from exc

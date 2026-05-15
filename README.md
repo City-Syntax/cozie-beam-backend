@@ -91,7 +91,7 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
    pip install uv
    uv sync
    ```
-4. Authorized users can download stored data through the Download Data Service `/download` endpoint with `start_time`, `end_time`, and the `X-API-Key` header.
+4. Authorized users can download stored data through the Download Data Service `/download` endpoint with `start_time`, `end_time`, `experiment_id`, and the `X-API-Key` header.
 
 ## Contribution & Support
 
