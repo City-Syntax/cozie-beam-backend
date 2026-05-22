@@ -8,7 +8,7 @@ The service lets authorized users download survey data from BigQuery through an 
 - Google Cloud Platform (GCP) account with billing enabled
 - `gcloud` CLI installed and authenticated
 - Project ID
-- Required APIs enabled: Cloud Run and BigQuery
+- Required APIs enabled: Cloud Run, Cloud Build, BigQuery, and Secret Manager
 - BigQuery dataset and table (see [storage README](../storage/README.md) for setup)
 - A service account with permission to query the BigQuery table
 
@@ -35,7 +35,11 @@ gcloud auth application-default set-quota-project PROJECT_ID
 ## Step 3: Enable Required APIs
 
 ```bash
-gcloud services enable run.googleapis.com bigquery.googleapis.com secretmanager.googleapis.com
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  bigquery.googleapis.com \
+  secretmanager.googleapis.com
 ```
 
 ## Step 4: Configure API Keys
@@ -72,6 +76,13 @@ gcloud secrets create download-api-keys \
 
 Grant the Cloud Run service account access to the secret. Replace
 `SERVICE_ACCOUNT_EMAIL` with the service account used by the download service.
+If you do not pass `--service-account` during deployment, Cloud Run commonly uses
+the Compute Engine default service account:
+
+```bash
+PROJECT_NUMBER=$(gcloud projects describe PROJECT_ID --format="value(projectNumber)")
+SERVICE_ACCOUNT_EMAIL="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+```
 
 ```bash
 gcloud secrets add-iam-policy-binding download-api-keys \
@@ -154,6 +165,39 @@ Example response:
 
 ## Troubleshooting
 
+- Secret Manager API errors during deploy:
+  ```bash
+  gcloud config set project PROJECT_ID
+  gcloud services enable secretmanager.googleapis.com --project=PROJECT_ID
+  gcloud services list --enabled \
+    --filter="name:secretmanager.googleapis.com" \
+    --project=PROJECT_ID
+  ```
+  If the API was just enabled, wait a few minutes and retry deployment.
+- Missing Secret Manager secret:
+  ```bash
+  gcloud secrets describe download-api-keys --project=PROJECT_ID
+  ```
+  If it does not exist, create it with the command in Step 4.
+- Public Cloud Run access errors after deployment:
+  ```bash
+  gcloud beta run services add-iam-policy-binding download-data-service \
+    --region=australia-southeast1 \
+    --member=allUsers \
+    --role=roles/run.invoker \
+    --project=PROJECT_ID
+  ```
+  If this is blocked by an organization policy, redeploy without
+  `--allow-unauthenticated` and call the service with a Google identity token.
+- Permission denied while making the service public:
+  ```text
+  Permission 'run.services.setIamPolicy' denied
+  ```
+  The active account can deploy the service but cannot update its IAM policy.
+  Ask a project owner/admin to either run the public access command above or
+  grant the deployer a role that includes `run.services.setIamPolicy`.
+  For private testing, ask the admin to grant your user `roles/run.invoker` on
+  the service, then call it with an identity token.
 - Authentication errors: Confirm the request includes the correct `X-API-Key`
   header and `DOWNLOAD_API_KEYS_JSON` is configured.
 - Authorization errors: Confirm the API key's `experiment_ids` list includes
