@@ -47,6 +47,7 @@ We assume the schema for Cozie Apple data is as follows:
 - **Ingest Data Service**: Receives incoming data and publishes it to Pub/Sub. [Ingest Data Service Documentation](ingest-data/README.md)
 - **Process Data Service**: Handles messages from Pub/Sub and prepares it for storage. [Process Data Service Documentation](process-data/README.md)
 - **Store Data Service**: Create BigQuery database and table. [Store Data Service Documentation](storage/README.md)
+- **Download Data Service**: Lets authorized users download stored BigQuery survey data through an API. [Download Data Service Documentation](download-data/README.md)
 
 ## Deployment Instructions
 
@@ -79,6 +80,7 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
      1. Storage Service (to create BigQuery dataset and table) - [Storage Service Documentation](storage/README.md)
      2. Ingest Data Service - [Ingest Data Service Documentation](ingest-data/README.md)
      3. Process Data Service - [Process Data Service Documentation](process-data/README.md)
+     4. Download Data Service - [Download Data Service Documentation](download-data/README.md)
 
 ## Usage Examples
 
@@ -89,6 +91,7 @@ Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datas
    pip install uv
    uv sync
    ```
+4. Authorized users can download stored data through the Download Data Service `/download` endpoint with `start_time`, `end_time`, `experiment_id`, and the `X-API-Key` header.
 
 ## Contribution & Support
 
