@@ -1,104 +1,89 @@
-# Cozie Backend for Apple and Google Integration
+# cozie-beam-backend
 
-This repository contains backend services for the Cozie Apple application, focused on data ingestion, processing, and storage.
+Our own backend for the [Cozie](https://cozie-apple.app) Apple Watch survey app. Participants install the normal
+Cozie app from the App Store and scan a setup QR code; from then on their survey answers and health data go to
+**our** Google Cloud project (`citysyntax-research1`, Singapore region), not to the Cozie team's servers.
 
-## Architecture Overview
+Based on [cozie-app/cozie-apple-google-backend](https://github.com/cozie-app/cozie-apple-google-backend) (MIT),
+with fixes and an extra service. See [deploy/README.md](deploy/README.md) for what changed and how it fits together.
 
-The backend uses Google Cloud Platform services:
-- **Cloud Run**: Hosts stateless microservices.
-- **Pub/Sub**: Handles asynchronous messaging between services.
-- **BigQuery**: Stores processed survey data.
+## What you need
 
-A high-level flow:
-1. Data is sent from Cozie Apple (both watch and iPhone).
-2. Data is processed by backend services.
-3. Processed data is stored in BigQuery for analysis.
+- A Google account with access to project `citysyntax-research1`. Ask the project owner for:
+  - **Running a study** (setup links, data): Secret Manager Secret Accessor, Cloud Run Viewer,
+    BigQuery Data Viewer and BigQuery Job User.
+  - **Redeploying** the services: Owner (or Editor plus Service Account User and Security Admin).
+- [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) (`gcloud` and `bq`), signed in:
+  `gcloud auth login` and `gcloud auth application-default login`.
+- Python 3.10+ and bash (macOS/Linux terminal, or Git Bash on Windows).
 
-Pros:
-- Scalable and serverless architecture.
-- Modular services for easy maintenance.
-- Efficient data processing and storage.
-- Cost-effective with pay-as-you-go pricing.
-- Secure with Google Cloud's built-in security features.
-- Custom regions for data residency compliance.
+## Quick start
 
-## Data Schema Assumption
+```bash
+git clone https://github.com/City-Syntax/cozie-beam-backend.git
+cd cozie-beam-backend
+pip install qrcode                      # optional, for QR codes on the setup sheet
 
-We assume the schema for Cozie Apple data is as follows:
-
-```python
-{
-    "time":"2022-09-01T07:02:51.578+0800",  # this is a required field
-    "measurement":"dev",  # this is a required field
-    "tags":{
-        "id_participant":"dev01",  # this is a required field
-        "id_password":"5DAC30B6E86",
-        # ... additional tags ...
-    },
-    "fields":{
-        "ws_survey_count":3,
-        "ws_longitude":103.77041753262827,
-        # ... additional fields ...
-    }
-}
+python deploy/fetch_keys.py             # copies the live API keys into local/keys.json (git-ignored)
+cp deploy/study.example.json local/study.json
+# edit local/study.json: experiment_id, participants, survey, reminder times
+python deploy/make_setup_links.py local/study.json
 ```
 
-## Services
-- **Ingest Data Service**: Receives incoming data and publishes it to Pub/Sub. [Ingest Data Service Documentation](ingest-data/README.md)
-- **Process Data Service**: Handles messages from Pub/Sub and prepares it for storage. [Process Data Service Documentation](process-data/README.md)
-- **Store Data Service**: Create BigQuery database and table. [Store Data Service Documentation](storage/README.md)
-- **Download Data Service**: Lets authorized users download stored BigQuery survey data through an API. [Download Data Service Documentation](download-data/README.md)
+Open `local/setup/index.html`. Each participant installs **Cozie** from the App Store on an iPhone paired with an
+Apple Watch, then scans **their own** QR code with the iPhone camera. After their first watch survey, the app's Data
+tab shows "Valid Survey Count 1".
 
-## Deployment Instructions
+## Study settings (`local/study.json`)
 
-### Prerequisites
-- [Google Cloud account](https://cloud.google.com/)
-- `gcloud` [CLI](https://cloud.google.com/apis/docs/cloud-client-libraries) installed and authenticated
-- [Project](https://developers.google.com/workspace/guides/create-project) created in Google Cloud Console
+| Setting | Meaning |
+|---|---|
+| `experiment_id` | Name of the study; every row in BigQuery carries it. Use a new one per study or pilot. |
+| `participant_count` + `participant_prefix`, or `participants` | Makes IDs P01, P02… or uses your list. |
+| `watch_survey` | A file in `app-read/surveys/`, or a full URL to a survey JSON. |
+| `watch_survey_title` | Shown in the app. **Must not** be a built-in Cozie name ("Thermal (short)", "Thermal (long)", "Demo", "Noise and privacy", "Movement", "Privacy", "Infection Risk"), or the app loads the Cozie team's copy instead. |
+| `wss_*` | Watch survey goal, reminder interval (minutes), days (`Mo,Tu,We,Th,Fr`), start/end time. |
+| `pss_*`, `phone_survey_url` | Optional phone survey reminder and link. |
 
-This guide will walk you through creating and deploying the backend services.
-Which includes setting up Cloud Run services, Pub/Sub topics, and BigQuery datasets.
+Participant passwords are stored in `local/setup/participants.csv` and reused when you re-run, so links stay the
+same. That file exists only on the machine that made the links: if a teammate made the links for an experiment,
+get their `participants.csv` before regenerating, or the new links will carry new passwords.
 
-### Step-by-Step Deployment
+## Getting the data
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/your-org/cozie-apple-google-backend.git
-   cd cozie-apple-google-backend
-   ```
+BigQuery console → project `citysyntax-research1` → dataset `survey_data` → table `surveys`. One row per upload
+record; `tags` and `fields` are JSON text:
 
-2. **Set your Google Cloud project**
-   ```bash
-   gcloud auth login  # Authenticate with your Google account
-   gcloud components update --quiet  # Ensure gcloud is up to date
-   gcloud config set project YOUR_PROJECT_ID  # Replace with your project ID
-   gcloud services enable run.googleapis.com pubsub.googleapis.com bigquery.googleapis.com
-   ```
+```sql
+SELECT time, participant_id,
+       JSON_VALUE(fields, '$.q_thermal_preference') AS thermal_preference
+FROM survey_data.surveys
+WHERE experiment_id = 'pilot' AND JSON_VALUE(fields, '$.ws_survey_count') IS NOT NULL
+ORDER BY time
+```
 
-3. **Build and deploy Cloud Run services**
-   - We recommend deploying the services in the following order:
-     1. Storage Service (to create BigQuery dataset and table) - [Storage Service Documentation](storage/README.md)
-     2. Ingest Data Service - [Ingest Data Service Documentation](ingest-data/README.md)
-     3. Process Data Service - [Process Data Service Documentation](process-data/README.md)
-     4. Download Data Service - [Download Data Service Documentation](download-data/README.md)
+Or the download API with the researcher key (`download` in `local/keys.json`):
 
-## Usage Examples
+```bash
+URL=$(gcloud run services describe cozie-download --region=asia-southeast1 --project=citysyntax-research1 --format='value(status.url)')
+curl -H "X-API-Key: $(python -c "import json;print(json.load(open('local/keys.json'))['download'])")" \
+  "$URL/download?experiment_id=pilot&start_time=2026-12-01T00:00:00Z&end_time=2027-01-31T23:59:59Z"
+```
 
-1. In the Cozie iPhone app, configure the backend URL to point to your deployed Ingest Data Service.
-2. Data will be sent from the app to the Ingest Data Service, processed, and stored in BigQuery.
-3. You can query the data in BigQuery using the `query_data.py` script or directly via the BigQuery console. To query the data you will need to install the dependencies, we are using `uv` to manage the dependencies.
-   ```bash
-   pip install uv
-   uv sync
-   ```
-4. Authorized users can download stored data through the Download Data Service `/download` endpoint with `start_time`, `end_time`, `experiment_id`, and the `X-API-Key` header.
+## Changing the backend
 
-## Contribution & Support
+```bash
+pip install fastapi httpx pydantic pytest tzdata && pytest tests   # offline tests, no cloud access needed
+bash deploy/deploy.sh services                                      # rebuild and redeploy the four services
+```
 
-- To contribute, please fork the repository and submit a pull request.
-- For issues or feature requests, create an [Issue](https://github.com/cozie-app/cozie-apple-google-backend/issues) or start a [Discussion](https://github.com/cozie-app/cozie-apple-google-backend/discussions).
-- For questions, use GitHub Discussions or contact maintainers via Issues.
+`bash deploy/deploy.sh` (no argument) sets everything up from scratch and is safe to re-run. It refuses to change
+the live API keys, because that would break every participant's setup link; see the comments at the top of the
+script.
 
-## License
+## Keys and privacy
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+- `local/` is git-ignored. Never commit `keys.json`, `participants.csv` or the setup sheet.
+- The write and read keys are inside every participant's setup link, so they only keep strangers out.
+  The **download** key reads all study data: keep it to the research team.
+- Participant data stays in `asia-southeast1` (BigQuery, Pub/Sub and secrets are all pinned there).

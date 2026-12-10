@@ -147,7 +147,8 @@ def verify_api_key(x_api_key: Optional[str], experiment_id: str) -> None:
 
     if allowed_experiment_ids is None:
         raise HTTPException(status_code=401, detail="Invalid API key.")
-    if experiment_id not in allowed_experiment_ids:
+    # "*" in a key's experiment_ids lets that key (the study owner's) read every experiment.
+    if "*" not in allowed_experiment_ids and experiment_id not in allowed_experiment_ids:
         raise HTTPException(
             status_code=403,
             detail="API key is not authorized for this experiment_id.",

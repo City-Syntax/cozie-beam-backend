@@ -1,0 +1,23 @@
+{
+  "experiment_id": "pilot",
+  "participant_prefix": "P",
+  "participant_count": 3,
+
+  "watch_survey": "watch_survey_thermal_short.json",
+  "watch_survey_title": "Thermal short (study)",
+  "wss_goal": 100,
+  "wss_time_out": 55,
+  "wss_reminder_enabled": true,
+  "wss_reminder_interval": 60,
+  "wss_participation_days": "Mo,Tu,We,Th,Fr",
+  "wss_participation_time_start": "09:00",
+  "wss_participation_time_end": "18:00",
+
+  "pss_reminder_enabled": false,
+  "pss_reminder_days": "",
+  "pss_reminder_time": "",
+  "phone_survey_url": "",
+
+  "project": "citysyntax-research1",
+  "region": "asia-southeast1"
+}

@@ -2,7 +2,8 @@
   {
     "name": "time",
     "type": "TIMESTAMP",
-    "mode": "REQUIRED"
+    "mode": "REQUIRED",
+    "description": "When the record was made on the phone or watch (server receive time if the app's time could not be read)"
   },
   {
     "name": "experiment_id",
@@ -25,5 +26,17 @@
     "type": "STRING",
     "mode": "NULLABLE",
     "description": "JSON-encoded survey answers"
+  },
+  {
+    "name": "received_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the ingest service received the upload"
+  },
+  {
+    "name": "time_raw",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The app's original time text, kept only when it could not be parsed"
   }
 ]
