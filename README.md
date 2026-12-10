@@ -11,6 +11,8 @@ It is based on [cozie-app/cozie-apple-google-backend](https://github.com/cozie-a
 security and reliability fixes, a read API for the app's Data tab, survey hosting, a one-command deploy and a
 participant setup-link generator. See [What's different from upstream](#whats-different-from-upstream).
 
+**New to the team?** Start with [ONBOARDING.md](ONBOARDING.md). Coding agents: see [AGENTS.md](AGENTS.md).
+
 ## How it works
 
 ```
