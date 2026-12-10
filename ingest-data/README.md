@@ -1,96 +1,56 @@
-# Ingest Data Service Deployment Guide
+# ingest-data (`cozie-ingest`)
 
-This guide walks you through deploying the Ingest Data Service for the Cozie Apple Google Backend. 
-The service ingests and processes data from the Cozie Apple applications and publishes it to a Pub/Sub topic.
-The Pub/Sub topic is needed to que and consume the data while not blocking the ingestion process.
+Receives every upload from the Cozie app (watch surveys, HealthKit data, location, app and notification logs) and
+puts it on the Pub/Sub topic `survey-ingest`. It does no processing, so the app gets an answer quickly even when
+BigQuery is slow; [process-data](../process-data/) stores the records.
 
-## Prerequisites
+Deployed by [`deploy/deploy.sh`](../deploy/deploy.sh); public, protected by the write key.
 
-- Google Cloud Platform (GCP) account with billing enabled
-- `gcloud` CLI installed and authenticated
-- Project ID
-- Required APIs enabled: Cloud Run, Pub/Sub
+## API
 
-## Step 1: Navigate to the Ingest Data Directory
+`POST /` or `POST /ingest`, header `x-api-key: <write key>`, body one record or a list of records:
 
-```bash
-cd cozie-apple-google-backend/ingest-data
+```json
+{
+  "time": "2026-12-10T14:02:51.578+0800",
+  "measurement": "pilot",
+  "tags":   {"id_participant": "P01", "id_password": "…", "id_onesignal": "…"},
+  "fields": {"ws_survey_count": 3, "q_thermal": "No Change"}
+}
 ```
 
-## Step 2: Set Your Google Cloud Project - If Not Already Set
+- `measurement` is the experiment ID. `tags.id_participant` is required; `id_password` and `id_onesignal` default to
+  empty. Other tags and all fields are kept as sent.
+- Each record is published with an added `received_at` (server time, UTC).
+
+| Response | When |
+|---|---|
+| `200 {"status": "ok", "count": n}` | Queued |
+| `200 {"status": "ignored", "count": 0}` | Empty body (the app's notification logger sometimes sends one) |
+| `400` / `422` | Not JSON, or a record is missing `time`, `measurement`, `tags.id_participant` or `fields` |
+| `401` | Missing or wrong key |
+| `413` | Body over 10 MB |
+| `503` | No keys configured: the service refuses everything rather than run open |
+
+`GET /health` returns `{"status": "healthy"}`.
+
+## Configuration
+
+| Variable | Meaning |
+|---|---|
+| `GCP_PROJECT` | Project that owns the topic |
+| `PUBSUB_TOPIC` | Topic name (default `survey-ingest`) |
+| `INGEST_API_KEYS` | Accepted write keys, comma-separated; from the secret `cozie-ingest-keys` |
+
+## Try it
 
 ```bash
-gcloud config set project PROJECT_ID
+URL=$(gcloud run services describe cozie-ingest --region=asia-southeast1 --format='value(status.url)')
+KEY=$(python -c "import json; print(json.load(open('local/keys.json'))['ingest'])")
+curl -X POST "$URL/ingest" -H "Content-Type: application/json" -H "x-api-key: $KEY" -d '{
+  "time": "2026-12-10T14:02:51.578+0800", "measurement": "smoke_test",
+  "tags": {"id_participant": "T01", "id_password": "testpw"},
+  "fields": {"ws_survey_count": 1, "q_thermal": "No Change"}}'
 ```
 
-## Step 3: Enable Required APIs
-
-```bash
-gcloud services enable run.googleapis.com pubsub.googleapis.com
-```
-
-## Step 4: Build and Deploy the Service
-
-Build and deploy the Docker image to Cloud Run:
-
-```bash
-gcloud builds submit --tag gcr.io/PROJECT_ID/ingest-service
-gcloud run deploy ingest-service \
-  --image gcr.io/PROJECT_ID/ingest-service \
-  --platform managed \
-  --region australia-southeast1 \
-  --allow-unauthenticated \
-  --set-env-vars GCP_PROJECT=PROJECT_ID,PUBSUB_TOPIC=survey-ingest
-```
-
-> [!NOTE]  
-> Adjust the PROJECT_ID, service name = ingest-service, region, and environment variables as needed.
-
-## Step 5: Create Pub/Sub Topic and Subscription
-
-Create a topic and subscription for ingest events:
-
-```bash
-gcloud pubsub topics create survey-ingest
-gcloud pubsub subscriptions create survey-ingest-sub --topic=survey-ingest
-```
-
-## Step 6: Verify the Setup
-
-Check the Cloud Run dashboard for your service URL and status.  
-Verify the Pub/Sub topic and subscription in the [Google Cloud Console](https://console.cloud.google.com/cloudpubsub).
-
-## Step 7: Test the Deployment
-
-### Test the Ingest Service
-
-Send a test request to the deployed service (replace `INGEST_URL` with your actual service URL).
-Alternatively, you can simply complete a Cozie survey using your Apple Watch. 
-Make sure the `API Write URL` in the Cozie iPhone app is set to your deployed Ingest Data Service URL.
-
-```bash
-curl -X POST https://INGEST_URL/ingest \
-  -H "Content-Type: application/json" \
-  -d '[
-    {
-      "time":"2022-09-01T07:02:51.578+0800",
-      "measurement":"dev",
-      "tags":{
-         "id_onesignal":"35E2A783-35DA-4C5F-B54E-5DAC30B6E860",
-         "id_participant":"dev01",
-         "id_password":"5DAC30B6E86"
-      },
-      "fields":{
-         "ws_survey_count":3,
-         "ws_timestamp_start":"2022-09-02T05:03:21.066+0800"
-      }
-    }
-  ]'
-```
-
-## Troubleshooting
-
-- Permission errors: Ensure your account has Cloud Run and Pub/Sub admin rights.
-- Deployment errors: Check Docker build logs and Cloud Run error messages.
-- Pub/Sub issues: Validate topic and subscription names, and check IAM permissions.
-- For further help, refer to the [Cloud Run documentation](https://cloud.google.com/run/docs) and [Pub/Sub documentation](https://cloud.google.com/pubsub/docs).
+Use an experiment ID such as `smoke_test` so test rows are easy to leave out of the analysis.

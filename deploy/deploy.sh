@@ -15,6 +15,7 @@ PROJECT="${PROJECT:-citysyntax-research1}"
 REGION="${REGION:-asia-southeast1}"
 DATASET="${DATASET:-survey_data}"
 TABLE="${TABLE:-surveys}"
+DISPLAY_TZ="${DISPLAY_TZ:-Asia/Singapore}"   # time zone of the times on the app's Data tab
 TOPIC=survey-ingest
 DEAD_TOPIC=survey-ingest-dead
 
@@ -70,7 +71,7 @@ services() {
   deploy_service cozie-process process-data cozie-process --no-allow-unauthenticated \
     --set-env-vars="BQ_DATASET=$DATASET,BQ_TABLE=$TABLE"
   deploy_service cozie-app-read app-read cozie-read --allow-unauthenticated \
-    --set-env-vars="BQ_DATASET=$DATASET,BQ_TABLE=$TABLE,DISPLAY_TZ=Asia/Singapore" \
+    --set-env-vars="BQ_DATASET=$DATASET,BQ_TABLE=$TABLE,DISPLAY_TZ=$DISPLAY_TZ" \
     --set-secrets="READ_API_KEYS=cozie-read-keys:latest"
   deploy_service cozie-download download-data cozie-read --allow-unauthenticated \
     --set-env-vars="GCP_PROJECT=$PROJECT,BQ_DATASET=$DATASET,BQ_TABLE=$TABLE" \

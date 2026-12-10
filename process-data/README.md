@@ -1,85 +1,35 @@
-# Process Data Service Deployment Guide
+# process-data (`cozie-process`)
 
-This guide walks you through deploying the Process Data Service for the Cozie Apple Google Backend.  
-The service processes data from the Pub/Sub topic and stores it in BigQuery.
+Receives records from the Pub/Sub push subscription `survey-processor-sub` and writes them to the BigQuery table
+`survey_data.surveys`, one row per record (see [storage](../storage/)).
 
-## Prerequisites
+Deployed by [`deploy/deploy.sh`](../deploy/deploy.sh). It is **not public**: only the `cozie-push` service account,
+which Pub/Sub uses, may call it.
 
-- Google Cloud Platform (GCP) account with billing enabled
-- `gcloud` CLI installed and authenticated
-- Project ID
-- Required APIs enabled: Cloud Run, Pub/Sub, BigQuery
-- Existing Pub/Sub topic (e.g., `survey-ingest`) and subscription
-- BigQuery dataset and table (see [storage README](../storage/README.md) for setup)
+## What it does with each record
 
-## Step 1: Navigate to the Process Data Directory
+| Record | Result |
+|---|---|
+| Normal | Row with `time` from the app (any ISO 8601 form with an offset, including the app's `+0800` style), `experiment_id` from `measurement`, `participant_id`, `tags` and `fields` as JSON text, and `received_at` |
+| Time it cannot read (other format, or no offset) | Stored anyway: `time` = `received_at`, the original text in `time_raw` |
+| Missing `measurement`, `tags`, `tags.id_participant` or `fields` | Logged and dropped |
+| Unreadable message | Logged and acknowledged |
+| BigQuery error | Returns 500; Pub/Sub retries (10 s to 10 min apart). After 10 attempts the message goes to `survey-ingest-dead` |
 
-```bash
-cd cozie-apple-google-backend/process-data
-```
+Dropped records are acknowledged on purpose: retrying a broken record never succeeds, and upstream's version kept
+retrying such messages forever.
 
-## Step 2: Set Your Google Cloud Project - If Not Already Set
+Rows are inserted with an ID built from the Pub/Sub message ID, so a message delivered twice is usually stored once
+(BigQuery de-duplicates on a best-effort basis).
 
-```bash
-gcloud config set project PROJECT_ID
-```
+## API
 
-## Step 3: Enable Required APIs
+`POST /` with a [Pub/Sub push envelope](https://cloud.google.com/pubsub/docs/push#receive_push) whose `data` is
+one record or a list, as published by [ingest-data](../ingest-data/). `GET /health` returns `{"status": "healthy"}`.
 
-```bash
-gcloud services enable run.googleapis.com pubsub.googleapis.com bigquery.googleapis.com
-```
+## Configuration
 
-## Step 4: Build and Deploy the Service
-
-Build and deploy the Docker image to Cloud Run:
-
-```bash
-gcloud builds submit --tag gcr.io/PROJECT_ID/processor-service
-gcloud run deploy processor-service \
-  --image gcr.io/PROJECT_ID/processor-service \
-  --platform managed \
-  --region australia-southeast1 \
-  --no-allow-unauthenticated \
-  --set-env-vars BQ_DATASET=survey_data,BQ_TABLE=surveys
-```
-
-> [!NOTE]  
-> Adjust the PROJECT_ID, service name, region, and environment variables as needed.
-
-## Step 5: Set Up Pub/Sub Subscription to Trigger the Service
-
-Create a Pub/Sub subscription that pushes messages to the Cloud Run service:
-
-> [!NOTE]  
-> Replace `PROCESSOR_SERVICE_URL` with your deployed service URL and `SERVICE_ACCOUNT_EMAIL` with the correct service account email.
-
-```bash
-gcloud pubsub subscriptions create survey-processor-sub \
-  --topic=survey-ingest \
-  --push-endpoint=https://PROCESSOR_SERVICE_URL \
-  --push-auth-service-account=SERVICE_ACCOUNT_EMAIL
-```
-
-Grant the service account permission to invoke the Cloud Run service:
-
-```bash
-gcloud run services add-iam-policy-binding processor-service \
-  --member=serviceAccount:SERVICE_ACCOUNT_EMAIL \
-  --role=roles/run.invoker \
-  --region=australia-southeast1
-```
-
-## Step 6: Verify the Setup
-
-- Check the Cloud Run dashboard for your service URL and status.
-- Verify the Pub/Sub subscription in the [Google Cloud Console](https://console.cloud.google.com/cloudpubsub).
-- Confirm BigQuery dataset and table exist.
-
-## Troubleshooting
-
-- Permission errors: Ensure your account and service account have Cloud Run, Pub/Sub, and BigQuery rights.
-- Deployment errors: Check Docker build logs and Cloud Run error messages.
-- Pub/Sub issues: Validate topic, subscription, and IAM permissions.
-- BigQuery issues: Confirm dataset/table exist and schema matches expected format.
-- For further help, refer to [Cloud Run documentation](https://cloud.google.com/run/docs), [Pub/Sub documentation](https://cloud.google.com/pubsub/docs), and [BigQuery documentation](https://cloud.google.com/bigquery/docs).
+| Variable | Meaning |
+|---|---|
+| `BQ_DATASET` | Dataset (default `survey_data`) |
+| `BQ_TABLE` | Table (default `surveys`) |
