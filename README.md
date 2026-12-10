@@ -52,14 +52,45 @@ cp deploy/study.example.json local/study.json
 python deploy/make_setup_links.py local/study.json
 ```
 
-Open `local/setup/index.html`. Each participant:
-
-1. installs **Cozie** from the App Store on an iPhone paired with an Apple Watch;
-2. scans **their own** QR code with the iPhone camera (or opens their link on the phone);
-3. does one watch survey. The app's Data tab should then show "Valid Survey Count 1".
+This writes `local/setup/index.html`: one QR code per participant (P01, P02…), ready to print or show on screen.
 
 For a deployment in another project, add `--project YOUR_PROJECT` to `fetch_keys.py` and set `project` in
 `study.json`.
+
+### Setting up a participant
+
+The Cozie app on the App Store needs no changes. Each participant's QR code points it at this backend.
+
+1. **Install.** The participant installs **Cozie** from the App Store on an iPhone paired with an Apple Watch.
+2. **Scan straight away.** They point the **iPhone camera** at **their own** QR code and tap *Open in Cozie*.
+   Ideally this is the first time the app opens.
+3. **Done.** The app now has your backend, their participant ID and password, the experiment ID, your watch survey
+   and your reminder times.
+
+> [!IMPORTANT]
+> A freshly installed Cozie app sends data to the **Cozie team's server**, whose address is built into the app.
+> Anything sent before the QR code is scanned (HealthKit data once access is granted, or a watch survey) goes there,
+> not to you. Ask participants to scan before doing anything else in the app: "install, then scan before opening
+> the app".
+
+**Check it worked**, in the app:
+
+- **Advanced** tab (cloud icon): *API Write URL* starts with `https://cozie-ingest-…run.app`, not
+  `…lambda-url.ap-southeast-1.on.aws` (the Cozie team's server). *Watch Survey Link* points at
+  `…cozie-app-read…/surveys/…`.
+- **Data** tab, after their first watch survey: *Valid Survey Count* is 1 and *Last Data Received* shows the time.
+
+**Without a QR code:** in the Advanced tab, tap each entry and type *API Write URL*, *API Write Key*, *API Read
+URL*, *API Read Key* and *Participant Password* from their row in `participants.csv` and `local/keys.json`. Set the
+participant and experiment IDs in the Settings tab. This works, but long keys are easy to mistype, so use it only as
+a fallback.
+
+**Links instead of QR codes:** each card on the sheet also has the `cozie://…` link, which does the same when tapped on
+the iPhone. Many email and chat apps do not make `cozie://` links tappable, so a QR code shown in person or on paper
+is the most reliable way.
+
+Participants can see the write and read keys in their Advanced tab. That is expected: those keys only allow uploading
+and reading their own counts. The download key, which reads everyone's data, is never in the app.
 
 ### Study settings (`local/study.json`)
 
